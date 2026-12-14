@@ -13,12 +13,14 @@ RUN composer install --no-dev --no-interaction --no-scripts
 
 COPY . .
 
-RUN bin/console importmap:install
-RUN bin/console tailwind:build
-RUN bin/console asset-map:compile
-
-# Need to run again to trigger scripts with application code present
-RUN composer install --no-dev --no-interaction --classmap-authoritative
+# composer install runs again to trigger scripts with application code present.
+# var/ is made writable in the same layer that fills it: a chmod in a layer of its own would
+# store the whole cache twice, and one at container start is slow (.docker/on-startup.sh).
+RUN bin/console importmap:install \
+    && bin/console tailwind:build \
+    && bin/console asset-map:compile \
+    && composer install --no-dev --no-interaction --classmap-authoritative \
+    && chmod -R 777 var
 
 ARG APP_VERSION
 ENV SENTRY_RELEASE="${APP_VERSION}"
