@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Feed;
 
+use App\Command\RecordFeedRateLimit\RecordFeedRateLimitCommand;
 use App\Command\SyncMatchSourceFeed\SyncMatchSourceFeedCommand;
 use App\Entity\MatchSource;
+use App\Exception\FeedRateLimited;
 use App\Exception\FeedResultsOverdue;
 use App\Repository\MatchSourceRepository;
 use App\Repository\SportMatchRepository;
@@ -51,6 +53,13 @@ final readonly class FeedSyncRunner
 {
     /** A result still missing this long after kickoff is an incident, not latency. */
     public const string OVERDUE_AFTER = '-12 hours';
+
+    /**
+     * HTTP 429 is only a warning until the provider has refused us for this long
+     * without one completed fetch. A refused source stays due, so that is about
+     * seven passes in a row.
+     */
+    private const string RATE_LIMIT_TOLERANCE = '-30 minutes';
 
     /** How far back a provider is asked to heal; matches older than this need a human anyway. */
     private const string HEAL_LOOKBACK = '-120 days';
@@ -170,6 +179,10 @@ final readonly class FeedSyncRunner
 
         try {
             $snapshots = $provider->fetchMatches($source, $awaitingResultSince);
+        } catch (FeedRateLimited $e) {
+            $this->rateLimited($source, $report, $now, $dryRun, $e);
+
+            return;
         } catch (\Throwable $e) {
             $report->addFailed($source, $e->getMessage());
             $this->logger->error('Feed fetch failed.', [
@@ -193,6 +206,36 @@ final readonly class FeedSyncRunner
 
         $this->logProblems($source, $result);
         $report->addSynced($source, count($snapshots), $result);
+    }
+
+    private function rateLimited(
+        MatchSource $source,
+        FeedSyncReport $report,
+        \DateTimeImmutable $now,
+        bool $dryRun,
+        FeedRateLimited $e,
+    ): void {
+        $since = $source->feedRateLimitedSince ?? $now;
+
+        if (!$dryRun) {
+            $this->commandBus->dispatch(new RecordFeedRateLimitCommand($source->id));
+        }
+
+        $context = [
+            'matchSourceId' => (string) $source->id,
+            'matchSource' => $source->name,
+            'rateLimitedSince' => $since->format(\DateTimeInterface::ATOM),
+        ];
+
+        if ($since > $now->modify(self::RATE_LIMIT_TOLERANCE)) {
+            $report->addRateLimited($source, $e->getMessage());
+            $this->logger->warning('Feed provider is rate limiting us — retrying on the next pass.', $context);
+
+            return;
+        }
+
+        $report->addFailed($source, sprintf('%s No successful fetch since %s UTC.', $e->getMessage(), $since->format('Y-m-d H:i')));
+        $this->logger->error('Feed fetch failed.', $context + ['exception' => $e]);
     }
 
     /**

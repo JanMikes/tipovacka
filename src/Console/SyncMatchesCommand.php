@@ -27,7 +27,8 @@ use Symfony\Component\Uid\Uuid;
  * snapshot that could not be applied, or a feed-linked match still without a
  * result 12 h after kickoff (the watchdog: its tips are not being evaluated). Unpaired team names and unmapped
  * statuses are printed and logged at warning level but exit 0: they need a human
- * eventually, not a pager at 03:00.
+ * eventually, not a pager at 03:00. The same goes for a provider that answers HTTP 429,
+ * until it has refused us for half an hour.
  */
 #[AsCommand(
     name: 'app:matches:sync',
@@ -66,12 +67,16 @@ final class SyncMatchesCommand extends Command
 
     private function render(OutputInterface $output, FeedSyncReport $report, bool $dryRun): void
     {
-        if ([] === $report->synced && [] === $report->failed) {
+        if ([] === $report->synced && [] === $report->failed && [] === $report->rateLimited) {
             $output->writeln('<comment>No match source was due for a feed sync.</comment>');
         }
 
         foreach ($report->skipped as $entry) {
             $output->writeln(sprintf('<comment>%s: %s</comment>', $entry['source']->name, $entry['reason']));
+        }
+
+        foreach ($report->rateLimited as $entry) {
+            $output->writeln(sprintf('<comment>%s: %s Retrying on the next pass.</comment>', $entry['source']->name, $entry['reason']));
         }
 
         foreach ($report->synced as $entry) {

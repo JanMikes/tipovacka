@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Service\Feed;
 use App\Enum\FeedMatchStatus;
 use App\Enum\FeedProvider;
 use App\Exception\FeedPayloadInvalid;
+use App\Exception\FeedRateLimited;
 use App\Service\Feed\FacrMatchDataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -37,6 +38,15 @@ final class FacrMatchDataProviderTest extends TestCase
         self::assertSame(1, $played->awayScore);
         self::assertSame('Český Těšín - tráva', $played->venue);
         self::assertNull($played->events, 'FAČR is score-only — a null sheet must never wipe manual scorers');
+    }
+
+    public function testTooManyRequestsIsARateLimitNotABrokenFeed(): void
+    {
+        $provider = new FacrMatchDataProvider(new MockHttpClient(new MockResponse('', ['http_code' => 429])));
+
+        $this->expectException(FeedRateLimited::class);
+
+        $provider->fetchMatches(FeedSourceFactory::create(FeedProvider::Facr, 'guid-1'));
     }
 
     public function testUnplayedFixtureIsScheduledWithoutScore(): void

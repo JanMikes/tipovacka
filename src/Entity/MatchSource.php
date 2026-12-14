@@ -75,6 +75,14 @@ class MatchSource implements EntityWithEvents, SoftDeletable
     #[ORM\Column(nullable: true)]
     public private(set) ?\DateTimeImmutable $feedPolledAt = null;
 
+    /**
+     * When the provider started answering „too many requests" without a single
+     * completed fetch since; null = not rate limited. Lets FeedSyncRunner shrug
+     * off one refusal and still fail on a lasting one.
+     */
+    #[ORM\Column(nullable: true)]
+    public private(set) ?\DateTimeImmutable $feedRateLimitedSince = null;
+
     public bool $isCurated {
         get => MatchSourceKind::Curated === $this->kind;
     }
@@ -158,6 +166,7 @@ class MatchSource implements EntityWithEvents, SoftDeletable
         // season is what app:matches:adopt-external-ids has to see to bridge it.
         if ($provider !== $this->feedProvider || $ref !== $this->feedRef) {
             $this->feedPolledAt = null;
+            $this->feedRateLimitedSince = null;
         }
 
         $this->feedProvider = $provider;
@@ -177,6 +186,13 @@ class MatchSource implements EntityWithEvents, SoftDeletable
     public function markFeedPolled(\DateTimeImmutable $now): void
     {
         $this->feedPolledAt = $now;
+        $this->feedRateLimitedSince = null;
+    }
+
+    /** Keeps the START of the streak; only a completed fetch ends it. Bookkeeping, like markFeedPolled(). */
+    public function markFeedRateLimited(\DateTimeImmutable $now): void
+    {
+        $this->feedRateLimitedSince ??= $now;
     }
 
     /** Back to manual maintenance; existing matches keep their externalId links. */
@@ -188,6 +204,7 @@ class MatchSource implements EntityWithEvents, SoftDeletable
 
         $this->feedProvider = null;
         $this->feedRef = null;
+        $this->feedRateLimitedSince = null;
         $this->updatedAt = $now;
 
         $this->recordThat(new MatchSourceUpdated(

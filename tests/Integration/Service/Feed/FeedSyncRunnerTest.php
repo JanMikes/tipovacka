@@ -8,6 +8,7 @@ use App\DataFixtures\AppFixtures;
 use App\Entity\MatchSource;
 use App\Enum\FeedProvider;
 use App\Enum\SportMatchState;
+use App\Exception\FeedRateLimited;
 use App\Exception\FeedResultsOverdue;
 use App\Repository\MatchSourceRepository;
 use App\Repository\SportMatchRepository;
@@ -15,6 +16,7 @@ use App\Service\Feed\FeedPollPolicy;
 use App\Service\Feed\FeedSynchronizer;
 use App\Service\Feed\FeedSyncReport;
 use App\Service\Feed\FeedSyncRunner;
+use App\Service\Feed\MatchDataProvider;
 use App\Service\Feed\MatchDataProviderRegistry;
 use App\Tests\Support\IntegrationTestCase;
 use Psr\Log\AbstractLogger;
@@ -146,6 +148,61 @@ final class FeedSyncRunnerTest extends IntegrationTestCase
         );
     }
 
+    /**
+     * is.fotbal.cz refuses a request now and then (HTTP 429, first seen
+     * 2026-12-14): one refusal must not page anyone, half an hour of them must,
+     * and a completed fetch starts the count again.
+     */
+    public function testRateLimitFailsThePassOnlyOnceItLasts(): void
+    {
+        $this->sync();
+        $polledAt = $this->source()->feedPolledAt;
+        $start = $this->clock()->now();
+        $logger = $this->recordingLogger();
+        $refused = fn (bool $dryRun = false): FeedSyncReport => $this->runnerLoggingTo($logger, $this->rateLimitingProviders())
+            ->run(onlySourceId: Uuid::fromString(AppFixtures::PUBLIC_SOURCE_ID), dryRun: $dryRun);
+
+        self::assertCount(1, $refused(dryRun: true)->rateLimited);
+        self::assertNull($this->source()->feedRateLimitedSince, 'a dry run writes nothing');
+
+        $first = $refused();
+        self::assertCount(1, $first->rateLimited);
+        self::assertSame([], $first->failed);
+        self::assertFalse($first->hasFailures);
+
+        $this->mockClock()->modify('+25 minutes');
+        self::assertFalse($refused()->hasFailures);
+
+        $this->entityManager()->clear();
+        self::assertEquals($start, $this->source()->feedRateLimitedSince, 'the streak keeps its start');
+        self::assertEquals($polledAt, $this->source()->feedPolledAt, 'a refused source stays due');
+        self::assertSame(['warning'], array_values(array_unique(array_column($logger->records, 'level'))));
+
+        $this->mockClock()->modify('+5 minutes');
+        $lasting = $refused();
+        self::assertCount(1, $lasting->failed);
+        self::assertTrue($lasting->hasFailures);
+
+        $this->sync();
+        self::assertNull($this->source()->feedRateLimitedSince);
+        self::assertFalse($refused()->hasFailures, 'a completed fetch starts the count again');
+    }
+
+    private function rateLimitingProviders(): MatchDataProviderRegistry
+    {
+        return new MatchDataProviderRegistry([new class () implements MatchDataProvider {
+            public static function provides(): FeedProvider
+            {
+                return FeedProvider::Fixture;
+            }
+
+            public function fetchMatches(MatchSource $source, ?\DateTimeImmutable $awaitingResultSince = null): array
+            {
+                throw FeedRateLimited::by('Test');
+            }
+        }]);
+    }
+
     private function sync(): FeedSyncReport
     {
         $runner = self::getContainer()->get(FeedSyncRunner::class);
@@ -156,14 +213,14 @@ final class FeedSyncRunnerTest extends IntegrationTestCase
         return $report;
     }
 
-    private function runnerLoggingTo(LoggerInterface $logger): FeedSyncRunner
+    private function runnerLoggingTo(LoggerInterface $logger, ?MatchDataProviderRegistry $providers = null): FeedSyncRunner
     {
         $container = self::getContainer();
 
         return new FeedSyncRunner(
             $container->get(MatchSourceRepository::class),
             $container->get(SportMatchRepository::class),
-            $container->get(MatchDataProviderRegistry::class),
+            $providers ?? $container->get(MatchDataProviderRegistry::class),
             $container->get(FeedSynchronizer::class),
             $container->get(FeedPollPolicy::class),
             $this->clock(),

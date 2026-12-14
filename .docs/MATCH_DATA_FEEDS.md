@@ -726,6 +726,10 @@ matches, so they would never have finished on their own.
   result **12 h** after kickoff (healthy p95 is 2.2 h for every provider). Any such match FAILS the
   pass (exit 1 → lily cron alert + Sentry cron monitor) until the result is in — by the feed or an
   admin. This catches every cause, not just this one.
+- **HTTP 429 is not an outage until it lasts** (2026-12-14, IS FAČR started refusing single
+  requests at random, even at two an hour). `FeedRateLimited` → the source stays due and the next
+  pass asks again; `match_sources.feed_rate_limited_since` keeps the start of the streak and the
+  pass fails once 30 minutes went by without one completed fetch.
 - **Token out of the URL.** The key now travels in the `Authorization` header; it used to be in the
   query string of every request URL, which the HTTP client logs at INFO (→ Sentry Logs).
 

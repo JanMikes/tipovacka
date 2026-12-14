@@ -8,6 +8,7 @@ use App\Entity\MatchSource;
 use App\Enum\FeedMatchStatus;
 use App\Enum\FeedProvider;
 use App\Exception\FeedPayloadInvalid;
+use App\Exception\FeedRateLimited;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -87,12 +88,19 @@ final readonly class FacrMatchDataProvider implements MatchDataProvider
         }
 
         try {
-            return $this->httpClient->request('GET', self::BASE_URL, [
+            $response = $this->httpClient->request('GET', self::BASE_URL, [
                 'query' => ['req' => $competitionGuid, 'sport' => 'fotbal'],
                 'timeout' => self::TIMEOUT_SECONDS,
                 // The IS serves a different (mobile) layout to unknown agents.
                 'headers' => ['Accept' => 'text/html'],
-            ])->getContent();
+            ]);
+
+            // Intermittent since 2026-12-14, even at two requests an hour.
+            if (429 === $response->getStatusCode()) {
+                throw FeedRateLimited::by(self::provides()->label());
+            }
+
+            return $response->getContent();
         } catch (HttpExceptionInterface $e) {
             throw FeedPayloadInvalid::requestFailed(self::provides()->label(), $e->getMessage());
         }
