@@ -74,9 +74,26 @@ final class DomainEventsSubscriber implements ResetInterface
 
     /**
      * Post-flush: Move collected events to the buffer for middleware dispatch.
+     *
+     * postPersist/postUpdate only fire for rows Doctrine actually writes. Since ORM 3.7 a field whose
+     * new value converts to the same database value is not a change (a `datetime_immutable` bumped
+     * within the same second), so an entity that recorded an event without another real change would
+     * keep its event forever. Sweep the identity map for such leftovers so every recorded event of a
+     * flushed unit of work is dispatched.
      */
     public function postFlush(PostFlushEventArgs $args): void
     {
+        $unitOfWork = $args->getObjectManager()->getUnitOfWork();
+
+        foreach ($unitOfWork->getIdentityMap() as $entities) {
+            foreach ($entities as $entity) {
+                // An uninitialized lazy entity has recorded nothing; touching it would load it.
+                if ($entity instanceof EntityWithEvents && !$unitOfWork->isUninitializedObject($entity)) {
+                    $this->collectEventsFromEntity($entity);
+                }
+            }
+        }
+
         $events = $this->collectedEvents;
         $this->collectedEvents = [];
         $this->pendingDeleteEvents = [];

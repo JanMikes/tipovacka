@@ -376,8 +376,9 @@ class SportMatch implements EntityWithEvents, SoftDeletable
 
     /**
      * Records that this match's guesses were evaluated (S11 `match_evaluated`
-     * fan-out). Bumps `updatedAt` so the row is dirtied and the recorded event
-     * is collected by the domain-event subscriber on flush, then dispatched
+     * fan-out). Bumps `updatedAt`; the recorded event is collected by the
+     * domain-event subscriber on flush (even when the bump is not a database
+     * change, see DomainEventsSubscriber::postFlush), then dispatched
      * (isolated, post-commit) once the evaluations are committed. Call only
      * after the evaluation batch produced at least one evaluation.
      */
