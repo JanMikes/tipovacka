@@ -304,7 +304,7 @@ class Competition implements EntityWithEvents, SoftDeletable
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         /**
          * The soutěž's HEADLINE zdroj — layer 0's, kept denormalised here so
          * display, sport derivation and „who may create a competition on this
@@ -318,13 +318,13 @@ class Competition implements EntityWithEvents, SoftDeletable
         public private(set) MatchSource $headlineSource,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'owner_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $owner,
+        public private(set) User $owner,
         string $name,
         ?string $description,
         ?string $pin,
         ?string $shareableLinkToken,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         bool $hideOthersTipsBeforeDeadline = false,
         CompetitionMonetization $monetization = CompetitionMonetization::None,
         bool $isGlobal = false,

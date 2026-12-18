@@ -104,20 +104,20 @@ class Guess implements EntityWithEvents, SoftDeletable
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $user,
+        public private(set) User $user,
         #[ORM\ManyToOne(targetEntity: SportMatch::class)]
         #[ORM\JoinColumn(name: 'sport_match_id', referencedColumnName: 'id', nullable: false)]
-        private(set) SportMatch $sportMatch,
+        public private(set) SportMatch $sportMatch,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Competition $competition,
+        public private(set) Competition $competition,
         int $homeScore,
         int $awayScore,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $submittedAt,
+        public private(set) \DateTimeImmutable $submittedAt,
         ?User $submittedBy = null,
         // Appended (optional) so existing call sites keep compiling; the fields
         // themselves are declared up top next to the score columns.

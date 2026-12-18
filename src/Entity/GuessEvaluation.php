@@ -31,12 +31,12 @@ class GuessEvaluation
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\OneToOne(targetEntity: Guess::class)]
         #[ORM\JoinColumn(name: 'guess_id', referencedColumnName: 'id', nullable: false, unique: true)]
-        private(set) Guess $guess,
+        public private(set) Guess $guess,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $evaluatedAt,
+        public private(set) \DateTimeImmutable $evaluatedAt,
     ) {
         $this->rulePoints = new ArrayCollection();
     }

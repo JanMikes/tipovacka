@@ -48,14 +48,14 @@ class NotificationSettings
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
-        private(set) User $user,
+        public private(set) User $user,
         EmailFrequency $emailFrequency,
         int $digestHour,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
     ) {
         $this->emailFrequency = $emailFrequency;
         $this->digestHour = self::clampHour($digestHour);

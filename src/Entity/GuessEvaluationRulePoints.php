@@ -16,14 +16,14 @@ class GuessEvaluationRulePoints
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: GuessEvaluation::class, inversedBy: 'rulePoints')]
         #[ORM\JoinColumn(name: 'evaluation_id', referencedColumnName: 'id', nullable: false)]
-        private(set) GuessEvaluation $evaluation,
+        public private(set) GuessEvaluation $evaluation,
         #[ORM\Column(length: 64)]
-        private(set) string $ruleIdentifier,
+        public private(set) string $ruleIdentifier,
         #[ORM\Column]
-        private(set) int $points,
+        public private(set) int $points,
     ) {
     }
 }

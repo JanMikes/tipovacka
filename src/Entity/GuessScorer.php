@@ -29,17 +29,17 @@ class GuessScorer
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Guess::class, inversedBy: 'scorers')]
         #[ORM\JoinColumn(name: 'guess_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Guess $guess,
+        public private(set) Guess $guess,
         #[ORM\ManyToOne(targetEntity: Player::class)]
         #[ORM\JoinColumn(name: 'player_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Player $player,
+        public private(set) Player $player,
         #[ORM\Column(enumType: MatchSide::class)]
-        private(set) MatchSide $side,
+        public private(set) MatchSide $side,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
     ) {
     }
 }

@@ -246,6 +246,7 @@ final class GlobalCommerceJourneyTest extends IntegrationTestCase
         self::assertSame(10, $ledger[2]->balanceAfter);
     }
 
+    /** @phpstan-impure reads the current wallet balance, which commands change between calls */
     private function balanceOf(Uuid $userId): int
     {
         $wallet = $this->entityManager()->createQueryBuilder()

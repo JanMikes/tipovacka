@@ -23,7 +23,7 @@ final class CompetitionLockTipsFlowTest extends WebTestCase
     public function testOwnerSeesLockButtonWithConfirmModalAndDeadlineInHero(): void
     {
         $client = static::createClient();
-        $owner = $this->loginOwner($client);
+        $this->loginOwner($client);
 
         $crawler = $client->request('GET', self::DETAIL_URL);
         self::assertResponseIsSuccessful();
@@ -276,7 +276,7 @@ final class CompetitionLockTipsFlowTest extends WebTestCase
 
         // Surfaced as a flash + redirect (mirrors siblings), NOT a 409 error page.
         self::assertResponseRedirects(self::DETAIL_URL);
-        $crawler = $client->followRedirect();
+        $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Tipy už nelze odemknout, soutěž již začala.');
 

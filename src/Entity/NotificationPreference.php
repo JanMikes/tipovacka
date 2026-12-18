@@ -31,16 +31,16 @@ class NotificationPreference
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $user,
+        public private(set) User $user,
         #[ORM\Column(enumType: NotificationType::class)]
-        private(set) NotificationType $type,
+        public private(set) NotificationType $type,
         bool $inApp,
         bool $email,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
     ) {
         $this->inApp = $inApp;
         $this->email = $email;

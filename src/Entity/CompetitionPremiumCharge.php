@@ -42,16 +42,16 @@ class CompetitionPremiumCharge implements EntityWithEvents
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Competition $competition,
+        public private(set) Competition $competition,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'member_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $member,
+        public private(set) User $member,
         int $amount,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
     ) {
         $this->amount = $amount;
         $this->status = PremiumChargeStatus::Uncovered;

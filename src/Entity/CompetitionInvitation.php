@@ -39,21 +39,21 @@ class CompetitionInvitation implements EntityWithEvents
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Competition $competition,
+        public private(set) Competition $competition,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'inviter_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $inviter,
+        public private(set) User $inviter,
         #[ORM\Column(length: 180)]
-        private(set) string $email,
+        public private(set) string $email,
         #[ORM\Column(length: 64)]
-        private(set) string $token,
+        public private(set) string $token,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $expiresAt,
+        public private(set) \DateTimeImmutable $expiresAt,
     ) {
         $this->recordThat(new CompetitionInvitationSent(
             invitationId: $this->id,

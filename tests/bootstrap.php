@@ -25,12 +25,12 @@ $currentDatabaseHash = TestingDatabaseCaching::calculateDirectoriesHash(
 if (
     false === TestingDatabaseCaching::isCacheUpToDate($cacheFilePath, $currentDatabaseHash)
 ) {
-    bootstrapDatabase($cacheFilePath);
+    bootstrapDatabase();
     file_put_contents($cacheFilePath, $currentDatabaseHash);
 }
 
 
-function bootstrapDatabase(string $cacheFilePath): void
+function bootstrapDatabase(): void
 {
     $kernel = new Kernel('test', true);
     $kernel->boot();

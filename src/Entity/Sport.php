@@ -18,20 +18,20 @@ class Sport
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\Column(length: 32, unique: true)]
-        private(set) string $code,
+        public private(set) string $code,
         #[ORM\Column(length: 100)]
-        private(set) string $name,
+        public private(set) string $name,
         /** Number of regular playing periods (football 2 poločasy, hockey 3 třetiny). */
         #[ORM\Column]
-        private(set) int $periodCount,
+        public private(set) int $periodCount,
         /** Czech singular period label, e.g. „poločas" / „třetina". */
         #[ORM\Column(length: 30)]
-        private(set) string $periodLabelSingular,
+        public private(set) string $periodLabelSingular,
         /** Czech plural period label, e.g. „poločasy" / „třetiny". */
         #[ORM\Column(length: 30)]
-        private(set) string $periodLabelPlural,
+        public private(set) string $periodLabelPlural,
     ) {
     }
 }

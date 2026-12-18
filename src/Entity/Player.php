@@ -26,14 +26,14 @@ class Player
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Team::class)]
         #[ORM\JoinColumn(name: 'team_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Team $team,
+        public private(set) Team $team,
         #[ORM\Column(length: self::NAME_MAX_LENGTH)]
-        private(set) string $name,
+        public private(set) string $name,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
     ) {
     }
 }

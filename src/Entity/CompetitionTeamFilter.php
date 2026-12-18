@@ -29,18 +29,18 @@ class CompetitionTeamFilter
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Competition $competition,
+        public private(set) Competition $competition,
         #[ORM\ManyToOne(targetEntity: CompetitionSource::class)]
         #[ORM\JoinColumn(name: 'competition_source_id', referencedColumnName: 'id', nullable: false)]
-        private(set) CompetitionSource $competitionSource,
+        public private(set) CompetitionSource $competitionSource,
         #[ORM\ManyToOne(targetEntity: Team::class)]
         #[ORM\JoinColumn(name: 'team_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Team $team,
+        public private(set) Team $team,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $addedAt,
+        public private(set) \DateTimeImmutable $addedAt,
     ) {
     }
 }

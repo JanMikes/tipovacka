@@ -40,7 +40,7 @@ final class AccountDeleteFlowTest extends WebTestCase
         $client->loginUser($user);
 
         // GET first to ensure session + CSRF token renders
-        $crawler = $client->request('GET', '/ucet/smazat');
+        $client->request('GET', '/ucet/smazat');
         self::assertResponseIsSuccessful();
 
         $client->submitForm('Ano, smazat můj účet');

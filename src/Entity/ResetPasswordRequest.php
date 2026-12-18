@@ -18,10 +18,10 @@ class ResetPasswordRequest implements ResetPasswordRequestInterface
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-        private(set) User $user,
+        public private(set) User $user,
         \DateTimeInterface $expiresAt,
         string $selector,
         string $hashedToken,

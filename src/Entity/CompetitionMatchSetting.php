@@ -48,16 +48,16 @@ class CompetitionMatchSetting
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Competition $competition,
+        public private(set) Competition $competition,
         #[ORM\ManyToOne(targetEntity: SportMatch::class)]
         #[ORM\JoinColumn(name: 'sport_match_id', referencedColumnName: 'id', nullable: false)]
-        private(set) SportMatch $sportMatch,
+        public private(set) SportMatch $sportMatch,
         ?\DateTimeImmutable $deadline,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         ?\DateTimeImmutable $opensAt = null,
         ?string $openingNote = null,
     ) {

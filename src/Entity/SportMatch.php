@@ -144,20 +144,20 @@ class SportMatch implements EntityWithEvents, SoftDeletable
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: MatchSource::class)]
         #[ORM\JoinColumn(name: 'match_source_id', referencedColumnName: 'id', nullable: false)]
-        private(set) MatchSource $matchSource,
+        public private(set) MatchSource $matchSource,
         #[ORM\ManyToOne(targetEntity: Team::class)]
         #[ORM\JoinColumn(name: 'home_team_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Team $homeTeam,
+        public private(set) Team $homeTeam,
         #[ORM\ManyToOne(targetEntity: Team::class)]
         #[ORM\JoinColumn(name: 'away_team_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Team $awayTeam,
+        public private(set) Team $awayTeam,
         \DateTimeImmutable $kickoffAt,
         ?string $venue,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         // Appended (optional) so existing positional/named call sites keep compiling;
         // the fields themselves are declared up top next to $venue.
         ?string $round = null,

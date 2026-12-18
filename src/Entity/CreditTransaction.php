@@ -23,37 +23,37 @@ class CreditTransaction
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: CreditWallet::class)]
         #[ORM\JoinColumn(name: 'wallet_id', referencedColumnName: 'id', nullable: false)]
-        private(set) CreditWallet $wallet,
+        public private(set) CreditWallet $wallet,
         /** Signed credit movement: positive = credit, negative = debit. */
         #[ORM\Column]
-        private(set) int $amount,
+        public private(set) int $amount,
         #[ORM\Column]
-        private(set) int $balanceAfter,
+        public private(set) int $balanceAfter,
         #[ORM\Column(enumType: CreditTransactionType::class)]
-        private(set) CreditTransactionType $type,
+        public private(set) CreditTransactionType $type,
         #[ORM\Column(type: Types::TEXT, nullable: true)]
-        private(set) ?string $note,
+        public private(set) ?string $note,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'performed_by_id', referencedColumnName: 'id', nullable: true)]
-        private(set) ?User $performedBy,
+        public private(set) ?User $performedBy,
         #[ORM\ManyToOne(targetEntity: CreditPurchase::class)]
         #[ORM\JoinColumn(name: 'purchase_id', referencedColumnName: 'id', nullable: true)]
-        private(set) ?CreditPurchase $purchase,
+        public private(set) ?CreditPurchase $purchase,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: true)]
-        private(set) ?Competition $competition = null,
+        public private(set) ?Competition $competition = null,
         /** E.g. the joining member behind a premium charge. */
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'related_user_id', referencedColumnName: 'id', nullable: true)]
-        private(set) ?User $relatedUser = null,
+        public private(set) ?User $relatedUser = null,
         /** Stored as string for now — typed enum lands with the boost commerce stage. */
         #[ORM\Column(length: 32, nullable: true)]
-        private(set) ?string $boostType = null,
+        public private(set) ?string $boostType = null,
     ) {
     }
 }

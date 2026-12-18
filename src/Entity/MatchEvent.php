@@ -26,21 +26,21 @@ class MatchEvent
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: SportMatch::class)]
         #[ORM\JoinColumn(name: 'sport_match_id', referencedColumnName: 'id', nullable: false)]
-        private(set) SportMatch $sportMatch,
+        public private(set) SportMatch $sportMatch,
         #[ORM\Column(enumType: MatchEventType::class)]
-        private(set) MatchEventType $type,
+        public private(set) MatchEventType $type,
         #[ORM\Column(enumType: MatchSide::class)]
-        private(set) MatchSide $side,
+        public private(set) MatchSide $side,
         #[ORM\Column(nullable: true)]
-        private(set) ?int $minute,
+        public private(set) ?int $minute,
         #[ORM\ManyToOne(targetEntity: Player::class)]
         #[ORM\JoinColumn(name: 'player_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Player $player,
+        public private(set) Player $player,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
     ) {
         if (null !== $minute && ($minute < 0 || $minute > 150)) {
             throw InvalidMatchEvent::minuteOutOfRange($minute);

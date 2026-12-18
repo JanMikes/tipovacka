@@ -21,7 +21,7 @@ Must-know invariants (details in DOMAIN.md):
   „Měnit tip" entitlement = until 1 h before **that match's own** kickoff (per match, not per day).
 - Rules/points are configured **per competition**, matches/results live on the source.
 - Never the word „sázka"; no gambling mechanics, no payouts; entry fees are burned credits.
-- Stack reality: PHP 8.5, Symfony 8.0, PostgreSQL 17 (older docs may claim less).
+- Stack reality: PHP 8.5, Symfony 8.2 (Symfony UX 3), PostgreSQL 17 (older docs may claim less).
 
 ## Commands for Development
 

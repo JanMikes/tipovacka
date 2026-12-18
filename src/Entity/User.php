@@ -101,15 +101,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, EntityW
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\Column(length: 180, nullable: true)]
-        private(set) ?string $email,
+        public private(set) ?string $email,
         #[ORM\Column(nullable: true)]
         private ?string $password,
         #[ORM\Column(length: 30, nullable: true)]
-        private(set) ?string $nickname,
+        public private(set) ?string $nickname,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
     ) {
         $this->roles = [UserRole::USER->value];
         $this->updatedAt = $this->createdAt;

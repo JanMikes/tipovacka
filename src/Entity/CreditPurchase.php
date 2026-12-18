@@ -51,21 +51,21 @@ class CreditPurchase implements EntityWithEvents
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $user,
+        public private(set) User $user,
         #[ORM\Column]
-        private(set) int $credits,
+        public private(set) int $credits,
         /** Total price in minor units (haléře) — 1 credit = 1 CZK = 100 haléřů. */
         #[ORM\Column]
-        private(set) int $amountTotal,
+        public private(set) int $amountTotal,
         #[ORM\Column(length: 3)]
-        private(set) string $currency,
+        public private(set) string $currency,
         #[ORM\Column(length: 255)]
-        private(set) string $stripeCheckoutSessionId,
+        public private(set) string $stripeCheckoutSessionId,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
     ) {
         $this->updatedAt = $this->createdAt;
     }

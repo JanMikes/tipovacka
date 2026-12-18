@@ -52,15 +52,15 @@ class CompetitionSource
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Competition::class, inversedBy: 'sourceLinks')]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Competition $competition,
+        public private(set) Competition $competition,
         #[ORM\ManyToOne(targetEntity: MatchSource::class)]
         #[ORM\JoinColumn(name: 'match_source_id', referencedColumnName: 'id', nullable: false)]
-        private(set) MatchSource $matchSource,
+        public private(set) MatchSource $matchSource,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $addedAt,
+        public private(set) \DateTimeImmutable $addedAt,
         CompetitionMatchSelectionMode $selectionMode = CompetitionMatchSelectionMode::All,
         bool $includePlayoff = true,
         int $position = 0,

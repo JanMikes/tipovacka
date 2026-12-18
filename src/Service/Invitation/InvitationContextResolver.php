@@ -30,7 +30,7 @@ final readonly class InvitationContextResolver
     {
         return match ($kind) {
             InvitationKind::Email => $this->resolveEmailInvitation($token, $now),
-            InvitationKind::ShareableLink => $this->resolveShareableLink($token, $now),
+            InvitationKind::ShareableLink => $this->resolveShareableLink($token),
             InvitationKind::Pin => $this->resolvePin($token),
             InvitationKind::GlobalCompetition => $this->resolveGlobalCompetition($token),
         };
@@ -61,7 +61,7 @@ final readonly class InvitationContextResolver
         );
     }
 
-    private function resolveShareableLink(string $token, \DateTimeImmutable $now): InvitationContext
+    private function resolveShareableLink(string $token): InvitationContext
     {
         $competition = $this->competitionRepository->getByShareableLinkToken($token);
 

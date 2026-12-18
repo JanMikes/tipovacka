@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controller\Auth;
 
-use App\Entity\User;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -39,8 +38,7 @@ final class PasswordResetController extends AbstractController
         }
 
         try {
-            /** @var User $user */
-            $user = $this->resetPasswordHelper->validateTokenAndFetchUser($sessionToken);
+            $this->resetPasswordHelper->validateTokenAndFetchUser($sessionToken);
         } catch (ResetPasswordExceptionInterface) {
             $this->cleanSessionAfterReset();
 

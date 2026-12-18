@@ -87,17 +87,17 @@ class Team
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Sport::class)]
         #[ORM\JoinColumn(name: 'sport_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Sport $sport,
+        public private(set) Sport $sport,
         // null = global directory team; set = local team of a private source.
         #[ORM\ManyToOne(targetEntity: MatchSource::class)]
         #[ORM\JoinColumn(name: 'match_source_id', referencedColumnName: 'id', nullable: true)]
-        private(set) ?MatchSource $matchSource,
+        public private(set) ?MatchSource $matchSource,
         string $name,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         ?string $shortName = null,
         ?string $country = null,
         ?string $brandColor = null,

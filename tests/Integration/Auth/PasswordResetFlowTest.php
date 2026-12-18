@@ -72,7 +72,7 @@ final class PasswordResetFlowTest extends WebTestCase
         /** @var InMemoryTransport $async */
         $async = self::getContainer()->get('test.messenger.transport.async'); // @phpstan-ignore symfonyContainer.serviceNotFound
 
-        foreach (range(1, 3) as $attempt) {
+        for ($attempt = 1; $attempt <= 3; ++$attempt) {
             $commandBus->dispatch(new RequestPasswordResetCommand(email: 'bombed@nowhere.com'));
         }
 

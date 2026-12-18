@@ -102,21 +102,21 @@ class MatchSource implements EntityWithEvents, SoftDeletable
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Sport::class)]
         #[ORM\JoinColumn(name: 'sport_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Sport $sport,
+        public private(set) Sport $sport,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'owner_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $owner,
+        public private(set) User $owner,
         #[ORM\Column(enumType: MatchSourceKind::class)]
-        private(set) MatchSourceKind $kind,
+        public private(set) MatchSourceKind $kind,
         string $name,
         ?string $description,
         ?\DateTimeImmutable $startAt,
         ?\DateTimeImmutable $endAt,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         bool $hasOvertime = false,
     ) {
         $this->name = $name;

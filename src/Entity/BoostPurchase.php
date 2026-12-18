@@ -40,19 +40,19 @@ class BoostPurchase implements EntityWithEvents
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $user,
+        public private(set) User $user,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Competition $competition,
+        public private(set) Competition $competition,
         #[ORM\Column(enumType: BoostType::class)]
-        private(set) BoostType $type,
+        public private(set) BoostType $type,
         #[ORM\Column]
-        private(set) int $pricePaid,
+        public private(set) int $pricePaid,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $purchasedAt,
+        public private(set) \DateTimeImmutable $purchasedAt,
     ) {
     }
 

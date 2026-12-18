@@ -38,31 +38,31 @@ class EmailLog
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         /** The To address(es), comma-separated — in practice always one. */
         #[ORM\Column(length: 500)]
-        private(set) string $recipient,
+        public private(set) string $recipient,
         #[ORM\Column(type: Types::TEXT)]
-        private(set) string $subject,
+        public private(set) string $subject,
         /** Which mail it was, e.g. `password_reset` — the template's name without its path and extension. */
         #[ORM\Column(length: 120, nullable: true)]
-        private(set) ?string $template,
+        public private(set) ?string $template,
         #[ORM\Column(enumType: EmailLogStatus::class)]
-        private(set) EmailLogStatus $status,
+        public private(set) EmailLogStatus $status,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         /** The account behind the address, when there is one — set to null if that account is deleted. */
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
-        private(set) ?User $user = null,
+        public private(set) ?User $user = null,
         #[ORM\Column(type: Types::TEXT, nullable: true)]
-        private(set) ?string $body = null,
+        public private(set) ?string $body = null,
         /** Why the attempt failed, as the transport reported it. */
         #[ORM\Column(type: Types::TEXT, nullable: true)]
-        private(set) ?string $error = null,
+        public private(set) ?string $error = null,
         /** The relay's id for an accepted mail — what to quote when asking the provider about it. */
         #[ORM\Column(length: 255, nullable: true)]
-        private(set) ?string $messageId = null,
+        public private(set) ?string $messageId = null,
     ) {
     }
 }

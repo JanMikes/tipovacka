@@ -94,19 +94,19 @@ class Notification
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false)]
-        private(set) User $user,
+        public private(set) User $user,
         #[ORM\Column(enumType: NotificationType::class)]
-        private(set) NotificationType $type,
+        public private(set) NotificationType $type,
         string $title,
         string $body,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
-        private(set) ?Competition $competition,
+        public private(set) ?Competition $competition,
         #[ORM\Column]
-        private(set) \DateTimeImmutable $createdAt,
+        public private(set) \DateTimeImmutable $createdAt,
         ?string $url = null,
         ?array $payload = null,
         ?string $dedupKey = null,

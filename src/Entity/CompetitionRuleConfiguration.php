@@ -25,12 +25,12 @@ class CompetitionRuleConfiguration
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME, unique: true)]
-        private(set) Uuid $id,
+        public private(set) Uuid $id,
         #[ORM\ManyToOne(targetEntity: Competition::class)]
         #[ORM\JoinColumn(name: 'competition_id', referencedColumnName: 'id', nullable: false)]
-        private(set) Competition $competition,
+        public private(set) Competition $competition,
         #[ORM\Column(length: 64)]
-        private(set) string $ruleIdentifier,
+        public private(set) string $ruleIdentifier,
         bool $enabled,
         int $points,
         \DateTimeImmutable $now,

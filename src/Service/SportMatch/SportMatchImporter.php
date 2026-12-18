@@ -146,8 +146,6 @@ final class SportMatchImporter
                 continue;
             }
 
-            \assert($kickoffAt instanceof \DateTimeImmutable);
-
             $validRows[] = new SportMatchImportRow(
                 rowNumber: $rowNumber,
                 homeTeam: $home,
