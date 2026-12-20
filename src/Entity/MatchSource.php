@@ -83,6 +83,18 @@ class MatchSource implements EntityWithEvents, SoftDeletable
     #[ORM\Column(nullable: true)]
     public private(set) ?\DateTimeImmutable $feedRateLimitedSince = null;
 
+    /** When fetching started to fail (anything but HTTP 429) without a completed fetch since; null = healthy. */
+    #[ORM\Column(nullable: true)]
+    public private(set) ?\DateTimeImmutable $feedFailingSince = null;
+
+    /**
+     * Not before this: the wait after a failed or refused fetch. It grows with the
+     * length of the streak, so a provider that is down, has changed its pages or is
+     * throttling us is asked every half an hour instead of 288 times a day.
+     */
+    #[ORM\Column(nullable: true)]
+    public private(set) ?\DateTimeImmutable $feedRetryAt = null;
+
     public bool $isCurated {
         get => MatchSourceKind::Curated === $this->kind;
     }
@@ -166,7 +178,7 @@ class MatchSource implements EntityWithEvents, SoftDeletable
         // season is what app:matches:adopt-external-ids has to see to bridge it.
         if ($provider !== $this->feedProvider || $ref !== $this->feedRef) {
             $this->feedPolledAt = null;
-            $this->feedRateLimitedSince = null;
+            $this->clearFeedTrouble();
         }
 
         $this->feedProvider = $provider;
@@ -186,13 +198,36 @@ class MatchSource implements EntityWithEvents, SoftDeletable
     public function markFeedPolled(\DateTimeImmutable $now): void
     {
         $this->feedPolledAt = $now;
-        $this->feedRateLimitedSince = null;
+        $this->clearFeedTrouble();
     }
 
     /** Keeps the START of the streak; only a completed fetch ends it. Bookkeeping, like markFeedPolled(). */
     public function markFeedRateLimited(\DateTimeImmutable $now): void
     {
         $this->feedRateLimitedSince ??= $now;
+        $this->feedRetryAt = self::feedRetryAfter($this->feedRateLimitedSince, $now);
+    }
+
+    /** Same bookkeeping for every other failed fetch. */
+    public function markFeedFailed(\DateTimeImmutable $now): void
+    {
+        $this->feedFailingSince ??= $now;
+        $this->feedRetryAt = self::feedRetryAfter($this->feedFailingSince, $now);
+    }
+
+    /** Wait as long as the trouble has lasted (0, 5, 10, 20 … min with the five-minute cron), at most half an hour. */
+    private static function feedRetryAfter(\DateTimeImmutable $since, \DateTimeImmutable $now): \DateTimeImmutable
+    {
+        $seconds = min(30 * 60, max(0, $now->getTimestamp() - $since->getTimestamp()));
+
+        return $now->modify(sprintf('+%d seconds', $seconds));
+    }
+
+    private function clearFeedTrouble(): void
+    {
+        $this->feedRateLimitedSince = null;
+        $this->feedFailingSince = null;
+        $this->feedRetryAt = null;
     }
 
     /** Back to manual maintenance; existing matches keep their externalId links. */
@@ -204,7 +239,7 @@ class MatchSource implements EntityWithEvents, SoftDeletable
 
         $this->feedProvider = null;
         $this->feedRef = null;
-        $this->feedRateLimitedSince = null;
+        $this->clearFeedTrouble();
         $this->updatedAt = $now;
 
         $this->recordThat(new MatchSourceUpdated(

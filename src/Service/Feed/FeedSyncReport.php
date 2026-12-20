@@ -23,7 +23,7 @@ final class FeedSyncReport
     /** @var list<array{source: MatchSource, error: string}> */
     public private(set) array $failed = [];
 
-    /** @var list<array{source: MatchSource, reason: string}> refused with HTTP 429, retried by the next pass */
+    /** @var list<array{source: MatchSource, reason: string}> refused with HTTP 429, asked again shortly */
     public private(set) array $rateLimited = [];
 
     /** @var list<string> feed-linked matches long past kickoff with no result (human-readable) */

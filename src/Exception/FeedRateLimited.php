@@ -6,7 +6,7 @@ namespace App\Exception;
 
 /**
  * The provider refused this fetch with HTTP 429. Transient by nature: the source
- * stays due, so the next pass simply asks again — FeedSyncRunner fails the pass
+ * stays due, so a later pass simply asks again — FeedSyncRunner fails the pass
  * only once the refusals have lasted.
  */
 final class FeedRateLimited extends \RuntimeException

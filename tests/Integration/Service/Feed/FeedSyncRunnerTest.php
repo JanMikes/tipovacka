@@ -188,6 +188,58 @@ final class FeedSyncRunnerTest extends IntegrationTestCase
         self::assertFalse($refused()->hasFailures, 'a completed fetch starts the count again');
     }
 
+    /**
+     * A broken provider must not be asked 288 times a day (FAČR, 2026-12-15 → 20), and a
+     * pass that only waits must stay red — or the cron alert resolves and fires all day.
+     */
+    public function testAFailingSourceIsAskedLessAndLessButEveryPassStaysRed(): void
+    {
+        $this->sync();
+        $this->mockClock()->modify('+25 hours');
+        $attempts = 0;
+        $providers = $this->failingProviders($attempts);
+        $attemptedAt = [];
+
+        for ($minute = 0; $minute <= 70; $minute += 5) {
+            $before = $attempts;
+            $report = $this->runnerLoggingTo($this->recordingLogger(), $providers)->run();
+            self::assertTrue($report->hasFailures, sprintf('minute %d', $minute));
+
+            if ($attempts > $before) {
+                $attemptedAt[] = $minute;
+            }
+
+            $this->mockClock()->modify('+5 minutes');
+        }
+
+        self::assertSame([0, 5, 10, 20, 40, 70], $attemptedAt);
+
+        $this->sync();
+        self::assertNull($this->source()->feedFailingSince);
+        self::assertNull($this->source()->feedRetryAt, 'a completed fetch ends the waiting');
+    }
+
+    private function failingProviders(int &$attempts): MatchDataProviderRegistry
+    {
+        return new MatchDataProviderRegistry([new class ($attempts) implements MatchDataProvider {
+            public function __construct(private int &$attempts)
+            {
+            }
+
+            public static function provides(): FeedProvider
+            {
+                return FeedProvider::Fixture;
+            }
+
+            public function fetchMatches(MatchSource $source, ?\DateTimeImmutable $awaitingResultSince = null): array
+            {
+                ++$this->attempts;
+
+                throw new \RuntimeException('the page has changed');
+            }
+        }]);
+    }
+
     private function rateLimitingProviders(): MatchDataProviderRegistry
     {
         return new MatchDataProviderRegistry([new class () implements MatchDataProvider {

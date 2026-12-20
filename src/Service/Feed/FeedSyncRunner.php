@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Feed;
 
+use App\Command\RecordFeedFailure\RecordFeedFailureCommand;
 use App\Command\RecordFeedRateLimit\RecordFeedRateLimitCommand;
 use App\Command\SyncMatchSourceFeed\SyncMatchSourceFeedCommand;
 use App\Entity\MatchSource;
@@ -56,8 +57,8 @@ final readonly class FeedSyncRunner
 
     /**
      * HTTP 429 is only a warning until the provider has refused us for this long
-     * without one completed fetch. A refused source stays due, so that is about
-     * seven passes in a row.
+     * without one completed fetch. A refused source stays due and is asked again
+     * after a growing wait (see MatchSource::$feedRetryAt).
      */
     private const string RATE_LIMIT_TOLERANCE = '-30 minutes';
 
@@ -165,6 +166,10 @@ final readonly class FeedSyncRunner
             return;
         }
 
+        if (!$force && $this->isWaitingToRetry($source, $report, $now)) {
+            return;
+        }
+
         if (!$force && !$this->pollPolicy->isDue($source, $now)) {
             $report->addSkipped($source, sprintf('not due (%s)', $this->pollPolicy->cadence($source, $now)));
 
@@ -191,6 +196,10 @@ final readonly class FeedSyncRunner
                 'provider' => $feedProvider->value,
             ]);
 
+            if (!$dryRun) {
+                $this->commandBus->dispatch(new RecordFeedFailureCommand($source->id));
+            }
+
             return;
         }
 
@@ -206,6 +215,31 @@ final readonly class FeedSyncRunner
 
         $this->logProblems($source, $result);
         $report->addSynced($source, count($snapshots), $result);
+    }
+
+    /**
+     * A source in trouble is left alone until its next attempt — but a pass that only
+     * waits must not look like a healthy one, or the alert would resolve and fire again
+     * with every attempt. So it reports the trouble that is still there.
+     */
+    private function isWaitingToRetry(MatchSource $source, FeedSyncReport $report, \DateTimeImmutable $now): bool
+    {
+        // A minute of slack: cron passes are not five minutes apart to the second.
+        if (null === $source->feedRetryAt || $source->feedRetryAt <= $now->modify('+1 minute')) {
+            return false;
+        }
+
+        $nextAttempt = $source->feedRetryAt->format('H:i');
+
+        if (null !== $source->feedFailingSince) {
+            $report->addFailed($source, sprintf('fetching has been failing since %s UTC, next attempt at %s UTC.', $source->feedFailingSince->format('Y-m-d H:i'), $nextAttempt));
+        } elseif (null !== $source->feedRateLimitedSince && $source->feedRateLimitedSince <= $now->modify(self::RATE_LIMIT_TOLERANCE)) {
+            $report->addFailed($source, sprintf('rate limited since %s UTC, next attempt at %s UTC.', $source->feedRateLimitedSince->format('Y-m-d H:i'), $nextAttempt));
+        } else {
+            $report->addSkipped($source, sprintf('rate limited, next attempt at %s UTC', $nextAttempt));
+        }
+
+        return true;
     }
 
     private function rateLimited(
@@ -229,7 +263,7 @@ final readonly class FeedSyncRunner
 
         if ($since > $now->modify(self::RATE_LIMIT_TOLERANCE)) {
             $report->addRateLimited($source, $e->getMessage());
-            $this->logger->warning('Feed provider is rate limiting us — retrying on the next pass.', $context);
+            $this->logger->warning('Feed provider is rate limiting us — retrying shortly.', $context);
 
             return;
         }

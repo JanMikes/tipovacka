@@ -76,7 +76,7 @@ final class SyncMatchesCommand extends Command
         }
 
         foreach ($report->rateLimited as $entry) {
-            $output->writeln(sprintf('<comment>%s: %s Retrying on the next pass.</comment>', $entry['source']->name, $entry['reason']));
+            $output->writeln(sprintf('<comment>%s: %s Retrying shortly.</comment>', $entry['source']->name, $entry['reason']));
         }
 
         foreach ($report->synced as $entry) {

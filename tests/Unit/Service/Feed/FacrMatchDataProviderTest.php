@@ -4,146 +4,233 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Service\Feed;
 
+use App\Entity\MatchSource;
 use App\Enum\FeedMatchStatus;
 use App\Enum\FeedProvider;
 use App\Exception\FeedPayloadInvalid;
 use App\Exception\FeedRateLimited;
 use App\Service\Feed\FacrMatchDataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Locks the shape of the FAČR soutěž page we scrape. The HTML below is a
- * trimmed copy of a real `detail-souteze.aspx` response (MSFL / SATUM 5. liga,
- * fetched 2026-08-08) — same cell order, same score spellings, same zápis link
- * texts. If IS FAČR ever changes any of those, this test is where it shows.
+ * Locks the shape of the FAČR soutěž page we scrape. `payload/facr-*.html` are real
+ * responses fetched 2026-12-20, cut down to a few rows (Chance Liga, ČPP 6. liga sk. B).
+ * If IS FAČR changes its pages again, refresh these files first.
  */
 final class FacrMatchDataProviderTest extends TestCase
 {
-    public function testParsesFixtureRowsIntoSnapshots(): void
+    private const string NOW = '2026-12-20 12:00:00 UTC';
+
+    /** @var list<array{method: string, body: array<string, string>, cookie: string}> */
+    private array $requests = [];
+
+    public function testReadsBothTabsIntoSnapshots(): void
     {
-        $snapshots = $this->provider($this->page())->fetchMatches(FeedSourceFactory::create(FeedProvider::Facr, 'guid-1'));
+        $snapshots = $this->fetch([$this->program(), $this->results()]);
 
-        self::assertCount(4, $snapshots);
+        self::assertCount(5, $snapshots);
 
-        $played = $snapshots[0];
-        self::assertSame('4adbd087-d65b-4859-bcfe-4312dec1fc3b', $played->externalId);
-        self::assertSame('Český Těšín', $played->homeTeamName, 'the (16) table rank is not part of the name');
-        self::assertSame('FC Vřesina', $played->awayTeamName);
-        // 08.08.2026 10:30 Prague (CEST, +02:00) is 08:30 UTC.
-        self::assertSame('2026-08-08 08:30:00', $played->kickoffUtc->format('Y-m-d H:i:s'));
+        $upcoming = $snapshots[0];
+        self::assertSame('c839f76e-cfcc-4076-83bd-cb3c19cf12e5', $upcoming->externalId);
+        self::assertSame('Fotbalový klub Pardubice a.s.', $upcoming->homeTeamName, 'the club number is not part of the name');
+        self::assertSame('SK Sigma Olomouc, a.s.', $upcoming->awayTeamName);
+        // 30.01.2027 15:00 Prague (CET, +01:00) is 14:00 UTC.
+        self::assertSame('2027-01-30 14:00:00', $upcoming->kickoffUtc->format('Y-m-d H:i:s'));
+        self::assertSame(FeedMatchStatus::Scheduled, $upcoming->status);
+        self::assertNull($upcoming->homeScore);
+        self::assertSame('Stadion A.Košťála, Pardubice', $upcoming->venue);
+
+        $played = $snapshots[2];
+        self::assertSame('f64922a5-a7f0-42db-ac7b-7cb2f64f8ecb', $played->externalId);
         self::assertSame(FeedMatchStatus::Finished, $played->status);
-        self::assertSame(4, $played->homeScore);
-        self::assertSame(1, $played->awayScore);
-        self::assertSame('Český Těšín - tráva', $played->venue);
+        self::assertSame([0, 6], [$played->homeScore, $played->awayScore]);
         self::assertNull($played->events, 'FAČR is score-only — a null sheet must never wipe manual scorers');
+    }
+
+    public function testACalledOffMatchIsNeverGuessed(): void
+    {
+        $calledOff = $this->fetch([$this->program(), $this->results()])[3];
+
+        self::assertSame(FeedMatchStatus::Unknown, $calledOff->status);
+        self::assertSame('Nezahájeno | uzavřen', $calledOff->rawStatus);
+    }
+
+    public function testTheNoteIsNotPartOfTheVenue(): void
+    {
+        self::assertSame('Libhošť - tráva', $this->fetch([$this->program(), $this->results()])[4]->venue);
+    }
+
+    public function testAnOpenReportWithAScoreIsFinished(): void
+    {
+        $results = str_replace('>uzavřen<', '>neuzavřen<', $this->results());
+
+        self::assertSame(FeedMatchStatus::Finished, $this->fetch([$this->program(), $results])[2]->status);
+    }
+
+    public function testAStruckOutMatchIsReportedAsCancelled(): void
+    {
+        $program = $this->replaceFirst("class='utkani-radek'", "class='utkani-radek zruseno'", $this->program());
+
+        self::assertSame(FeedMatchStatus::Cancelled, $this->fetch([$program, $this->results()])[0]->status);
+    }
+
+    public function testAMatchWithoutADateIsSkipped(): void
+    {
+        $program = $this->replaceFirst('class="datum"', 'class="datum bez-terminu"', $this->program());
+
+        self::assertCount(4, $this->fetch([$program, $this->results()]));
+    }
+
+    public function testTabsArePostbacksCarryingTheFormStateAndTheSession(): void
+    {
+        $this->fetch([$this->program(), $this->results()]);
+
+        self::assertSame(['GET', 'POST'], array_column($this->requests, 'method'));
+        self::assertSame('ctl00$MainContent$btnVysledky', $this->requests[1]['body']['__EVENTTARGET']);
+        self::assertSame('state-facr-2026-12-20-program', $this->requests[1]['body']['__VIEWSTATE']);
+        self::assertSame('ASP.NET_SessionId=abc', $this->requests[1]['cookie']);
+    }
+
+    public function testTheFirstPollOfTheDayReadsEveryPage(): void
+    {
+        $source = $this->source('2026-12-19 22:59:00 UTC'); // 23:59 in Prague, the day before
+
+        $snapshots = $this->fetch([$this->program(4), $this->results(4), $this->resultsPage2(4)], $source);
+
+        self::assertCount(6, $snapshots);
+        self::assertSame('ctl00$MainContent$rptStranky$ctl01$ctl00', $this->requests[2]['body']['__EVENTTARGET']);
+    }
+
+    public function testLaterPollsReadOnlyTheFirstPageOfEachTab(): void
+    {
+        self::assertCount(5, $this->fetch([$this->program(4), $this->results(4)], $this->source('2026-12-20 11:00:00 UTC')));
+        self::assertCount(2, $this->requests);
+    }
+
+    public function testLaterPollsGoBackToTheOldestMatchStillAwaitingItsResult(): void
+    {
+        $source = $this->source('2026-12-20 11:00:00 UTC');
+
+        // The oldest result on page 1 is of 31. 10.
+        $this->fetch([$this->program(4), $this->results(4)], $source, new \DateTimeImmutable('2026-11-07 13:00:00 UTC'));
+        self::assertCount(2, $this->requests, 'page 1 reaches far enough');
+
+        $this->fetch([$this->program(4), $this->results(4), $this->resultsPage2(4)], $source, new \DateTimeImmutable('2026-10-20 13:00:00 UTC'));
+        self::assertCount(3, $this->requests);
+    }
+
+    public function testAnEmptyTabIsNotRequested(): void
+    {
+        $program = $this->program(0);
+
+        self::assertCount(2, $this->fetch([$program]));
     }
 
     public function testTooManyRequestsIsARateLimitNotABrokenFeed(): void
     {
-        $provider = new FacrMatchDataProvider(new MockHttpClient(new MockResponse('', ['http_code' => 429])));
-
         $this->expectException(FeedRateLimited::class);
 
-        $provider->fetchMatches(FeedSourceFactory::create(FeedProvider::Facr, 'guid-1'));
-    }
-
-    public function testUnplayedFixtureIsScheduledWithoutScore(): void
-    {
-        $snapshots = $this->provider($this->page())->fetchMatches(FeedSourceFactory::create(FeedProvider::Facr, 'guid-1'));
-
-        $scheduled = $snapshots[1];
-        self::assertSame(FeedMatchStatus::Scheduled, $scheduled->status);
-        self::assertNull($scheduled->homeScore);
-        self::assertNull($scheduled->awayScore);
-    }
-
-    public function testClosedReportIsAlsoFinished(): void
-    {
-        $snapshots = $this->provider($this->page())->fetchMatches(FeedSourceFactory::create(FeedProvider::Facr, 'guid-1'));
-
-        self::assertSame(FeedMatchStatus::Finished, $snapshots[2]->status);
-        self::assertSame(2, $snapshots[2]->homeScore);
-        self::assertSame(2, $snapshots[2]->awayScore);
-    }
-
-    /**
-     * The combination we have never seen (a score with no zápis state) must not
-     * be guessed — the synchronizer reports Unknown and skips the row.
-     */
-    public function testUnrecognizedCombinationBecomesUnknown(): void
-    {
-        $snapshots = $this->provider($this->page())->fetchMatches(FeedSourceFactory::create(FeedProvider::Facr, 'guid-1'));
-
-        self::assertSame(FeedMatchStatus::Unknown, $snapshots[3]->status);
-        self::assertNotNull($snapshots[3]->rawStatus);
+        $this->fetch([new MockResponse('', ['http_code' => 429])]);
     }
 
     public function testPageWithoutFixturesFailsLoudly(): void
     {
         $this->expectException(FeedPayloadInvalid::class);
 
-        $this->provider('<html><body><p>Soutěž nenalezena</p></body></html>')
-            ->fetchMatches(FeedSourceFactory::create(FeedProvider::Facr, 'wrong-guid'));
+        $this->fetch(['<html><body><p>Soutěž nenalezena</p></body></html>']);
+    }
+
+    public function testATabThatPromisesMatchesButShowsNoneFailsLoudly(): void
+    {
+        $this->expectExceptionMessage('0 of 2 matches');
+        $this->expectException(FeedPayloadInvalid::class);
+
+        $this->fetch([str_replace('utkani-radek', 'zapas-radek', $this->program())]);
+    }
+
+    public function testAMissingPageFailsLoudly(): void
+    {
+        $this->expectException(FeedPayloadInvalid::class);
+
+        $this->fetch([str_replace('class="page-link"', 'class="strana"', str_replace('Program (2)', 'Program (98)', $this->program()))]);
     }
 
     public function testMissingFeedRefFailsBeforeAnyRequest(): void
     {
         $this->expectException(FeedPayloadInvalid::class);
 
-        $this->provider($this->page())->fetchMatches(FeedSourceFactory::create(FeedProvider::Facr, ' '));
+        $this->fetch([], FeedSourceFactory::create(FeedProvider::Facr, ' '));
     }
 
-    private function provider(string $html): FacrMatchDataProvider
+    /**
+     * @param list<string|MockResponse> $pages
+     *
+     * @return list<\App\Service\Feed\MatchSnapshot>
+     */
+    private function fetch(array $pages, ?MatchSource $source = null, ?\DateTimeImmutable $awaitingResultSince = null): array
     {
-        return new FacrMatchDataProvider(new MockHttpClient(new MockResponse($html, [
-            'response_headers' => ['content-type' => 'text/html; charset=utf-8'],
-        ])));
+        $this->requests = [];
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use (&$pages): MockResponse {
+            parse_str(is_string($options['body'] ?? null) ? $options['body'] : '', $body);
+            /** @var array<string, string> $body */
+            $cookie = $options['normalized_headers']['cookie'][0] ?? '';
+            $this->requests[] = ['method' => $method, 'body' => $body, 'cookie' => str_replace('Cookie: ', '', $cookie)];
+            $page = array_shift($pages);
+            self::assertNotNull($page, 'one request too many: '.$url);
+
+            return $page instanceof MockResponse ? $page : new MockResponse($page, ['response_headers' => [
+                'content-type' => 'text/html; charset=utf-8',
+                'set-cookie' => 'ASP.NET_SessionId=abc; path=/; HttpOnly',
+            ]]);
+        });
+
+        $snapshots = new FacrMatchDataProvider($client, new MockClock(self::NOW))
+            ->fetchMatches($source ?? FeedSourceFactory::create(FeedProvider::Facr, 'guid-1'), $awaitingResultSince);
+        self::assertSame([], $pages, 'a page was never requested');
+
+        return $snapshots;
     }
 
-    private function page(): string
+    private function source(string $polledAt): MatchSource
     {
-        return <<<'HTML'
-            <html><body><table>
-              <tr><th>datum</th><th>domácí</th><th>hosté</th><th>skóre</th><th>hřiště</th><th>pzn.</th><th>akce</th></tr>
-              <tr class="type_false">
-                <td>08.08.2026 10:30</td>
-                <td>Český Těšín <i>(16)</i></td>
-                <td>FC Vřesina <i>(9)</i></td>
-                <td>4 : 1 <span class='penalta-ne'> (PK:0:0) </span></td>
-                <td>Český Těšín - tráva</td>
-                <td></td>
-                <td><a href="../zapasy/zapis-o-utkani-report.aspx?zapas=4adbd087-d65b-4859-bcfe-4312dec1fc3b&amp;zapis=1">zápis neuzavřen</a><a href="../zapasy/zapas-delegace-report.aspx?zapas=4adbd087-d65b-4859-bcfe-4312dec1fc3b">delegace</a></td>
-              </tr>
-              <tr class="type_false">
-                <td>09.08.2026 10:15</td>
-                <td>Sigma Olomouc B <i>(18)</i></td>
-                <td>SLOVÁCKO B <i>(10)</i></td>
-                <td>-- : -- <span class='penalta-ne'> (PK:0:0) </span></td>
-                <td>Andrův stadion, hřiště č. 2</td>
-                <td>Původní termín: 09.08.2026 10:15</td>
-                <td><a href="../zapasy/zapis-o-utkani-report.aspx?zapas=11111111-2222-3333-4444-555555555555&amp;zapis=1">nezahájen</a></td>
-              </tr>
-              <tr class="type_false">
-                <td>08.08.2026 17:00</td>
-                <td>H&amp;P Staré Město <i>(14)</i></td>
-                <td>Heřmanice <i>(4)</i></td>
-                <td>2 : 2 <span class='penalta-ne'> (PK:0:0) </span></td>
-                <td>Staré Město - tráva</td>
-                <td></td>
-                <td><a href="../zapasy/zapis-o-utkani-report.aspx?zapas=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee&amp;zapis=1">zápis uzavřen</a></td>
-              </tr>
-              <tr class="type_false">
-                <td>10.08.2026 17:00</td>
-                <td>Hlubina <i>(1)</i></td>
-                <td>Hranice <i>(2)</i></td>
-                <td>3 : 0 <span class='penalta-ne'> (PK:0:0) </span></td>
-                <td>Hlubina - tráva</td>
-                <td>kontumace</td>
-                <td><a href="../zapasy/zapas-delegace-report.aspx?zapas=99999999-8888-7777-6666-555555555555">delegace</a></td>
-              </tr>
-            </table></body></html>
-            HTML;
+        $source = FeedSourceFactory::create(FeedProvider::Facr, 'guid-1');
+        $source->markFeedPolled(new \DateTimeImmutable($polledAt));
+
+        return $source;
+    }
+
+    /** The default tab; the counters are set to the rows the trimmed file really has. */
+    private function program(int $results = 3): string
+    {
+        return str_replace(['Program (98)', 'Výsledky (142)'], ['Program (2)', sprintf('Výsledky (%d)', $results)], $this->payload('program'));
+    }
+
+    private function results(int $total = 3): string
+    {
+        return str_replace('Výsledky (92)', sprintf('Výsledky (%d)', $total), $this->payload('results'));
+    }
+
+    private function resultsPage2(int $total): string
+    {
+        return str_replace('Výsledky (142)', sprintf('Výsledky (%d)', $total), $this->payload('results-page-2'));
+    }
+
+    private function payload(string $name): string
+    {
+        $html = file_get_contents(sprintf('%s/payload/facr-2026-12-20-%s.html', __DIR__, $name));
+        self::assertIsString($html);
+
+        return $html;
+    }
+
+    private function replaceFirst(string $search, string $replace, string $subject): string
+    {
+        $position = strpos($subject, $search);
+        self::assertNotFalse($position);
+
+        return substr_replace($subject, $replace, $position, strlen($search));
     }
 }

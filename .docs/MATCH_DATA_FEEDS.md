@@ -715,7 +715,7 @@ matches, so they would never have finished on their own.
 - **Self-healing window.** `FeedSyncRunner` passes each provider the kickoff of the oldest
   feed-linked match still awaiting a result (`awaitingResultSince`, ≤ 120 days back). Sportmonks
   starts its window there (−1 day) instead of at −7 days, so an outage's backlog finishes by itself
-  on the first poll after the feed returns. FAČR and UEFA read the whole season anyway.
+  on the first poll after the feed returns. UEFA reads the whole season anyway.
 - **Warm while a result is owed.** `FeedPollPolicy` keeps a source on the 30-min cadence while a
   feed-linked match of the last 7 days still awaits its result — recovery within half an hour, not
   on the next daily poll; bounded so one never-resolved fixture cannot hold it warm all season.
@@ -730,6 +730,15 @@ matches, so they would never have finished on their own.
   requests at random, even at two an hour). `FeedRateLimited` → the source stays due and the next
   pass asks again; `match_sources.feed_rate_limited_since` keeps the start of the streak and the
   pass fails once 30 minutes went by without one completed fetch.
+- **FAČR redesign, 2026-12-15** (every FAČR source failed until 2026-12-20; no match was played in between).
+  `detail-souteze.aspx` now redirects to `souteze-detail/`, which splits the season into the tabs „Program" and
+  „Výsledky", 50 matches a page, both ASP.NET postbacks. The adapter reads the whole season on the first poll of
+  a day and otherwise only the first page of each tab, plus results back to the oldest match awaiting one. It checks
+  every tab's own counter, so a page that changes again fails instead of reading as „nothing new". The real pages are
+  in `tests/Unit/Service/Feed/payload/facr-2026-12-20-*.html`.
+- **A failing source is asked less and less** (same day: 288 useless passes a day had turned 15 refusals a day into
+  570). `match_sources.feed_retry_at` waits as long as the trouble has lasted, at most 30 min. Passes that only
+  wait still exit 1, so the alert stays up instead of flapping.
 - **Token out of the URL.** The key now travels in the `Authorization` header; it used to be in the
   query string of every request URL, which the HTTP client logs at INFO (→ Sentry Logs).
 
